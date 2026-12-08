@@ -116,31 +116,63 @@ class _PlanMyEveningState extends State<PlanMyEvening> {
       );
 
       final chat = model.startChat();
-      var response = await chat.sendMessage(
+      var message =
         Content.text(
           'Find good Gujarati restaurants in Ahmedabad, '
               'and tell me the weather there too.',
-        ),
-      );
+        );
 
       var guard = 0;
-      while (response.functionCalls.isNotEmpty && guard < 5){
+      while (guard < 5){
         guard++;
-        final functionResponses = <FunctionResponse>[];
-        for (final call in response.functionCalls ){
-          functionResponses.add(
-              FunctionResponse(call.name, await _runTool(call))
-          );
+        var turnText = "";
+        var calls = <FunctionCall>[];
+
+        await for (final chunk in chat.sendMessageStream(message)){
+          turnText += chunk.text ?? "";
+            setState(() {
+              _replay = turnText;
+            });
+
+            if (chunk.functionCalls.isNotEmpty){
+               calls = chunk.functionCalls.toList();
+            }
         }
-        response = await chat.sendMessage(
-          Content.functionResponses(functionResponses),
-        );
+
+        if (calls.isEmpty){
+          break;
+        }
+
+        final functionResponse = <FunctionResponse>[];
+        for (final call in calls){
+          functionResponse.add(FunctionResponse(call.name, await _runTool(call)));
+        }
+
+        setState(() {
+          _replay = "";
+        });
+        message = Content.functionResponses(functionResponse);
       }
 
       setState(() {
-        _replay = response.text ?? '';
         _loading = false;
       });
+
+      //   final functionResponses = <FunctionResponse>[];
+      //   for (final call in response.functionCalls ){
+      //     functionResponses.add(
+      //         FunctionResponse(call.name, await _runTool(call))
+      //     );
+      //   }
+      //   response = await chat.sendMessage(
+      //     Content.functionResponses(functionResponses),
+      //   );
+      // }
+      //
+      // setState(() {
+      //   _replay = response.text ?? '';
+      //   _loading = false;
+      // });
 
     } catch (e) {
       setState(() {
